@@ -1,6 +1,3 @@
-//! 将 web/ 目录的界面资源编译进 exe：CSS/JS 内联，图片转 data URI。
-//! 发布版因此只需要一个 exe，不再依赖同级 web/ 文件夹或外部 DLL。
-
 pub const LOGO_PNG: &[u8] = include_bytes!("../web/assets/logo.png");
 
 const INDEX_HTML: &str = include_str!("../web/index.html");
@@ -37,7 +34,6 @@ fn data_uri(mime: &str, bytes: &[u8]) -> String {
     format!("data:{};base64,{}", mime, base64(bytes))
 }
 
-/// 返回完整的、自包含的 HTML 页面。
 pub fn html() -> String {
     let mut page = INDEX_HTML.to_string();
     page = page.replace(

@@ -1,7 +1,3 @@
-//! GNU 工具链静态链接 WebView2LoaderStatic.lib 时，MSVC CRT 的几个内部符号
-//! （栈保护 cookie、C++ 线程安全静态初始化）在 MinGW 里不存在，这里给出最小实现。
-//! 它们只被 WebView2Loader 静态库引用，不影响程序自身的逻辑。
-
 #[no_mangle]
 #[used]
 pub static mut __security_cookie: usize = 0x2B99_A17F_5C0D_E3A1;

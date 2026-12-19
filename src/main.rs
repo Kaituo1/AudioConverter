@@ -7,7 +7,7 @@ mod model;
 mod msvc_compat;
 
 use engine::{emit, find_ffmpeg, resolve_api, spawn_worker, UserEvent, WorkerControl};
-use model::{add_paths, exe_dir, is_supported, snapshot, webview_data_dir, Settings, ALLOWED_URLS, OUTPUT_FORMATS, SUPPORTED_AUDIO, SUPPORTED_VIDEO};
+use model::{add_paths, exe_dir, is_supported, snapshot, Settings, ALLOWED_URLS, OUTPUT_FORMATS, SUPPORTED_AUDIO, SUPPORTED_VIDEO};
 use rfd::{FileDialog, MessageButtons, MessageDialog, MessageDialogResult};
 use serde_json::{json, Value};
 use std::cell::RefCell;
@@ -23,7 +23,7 @@ use tao::{
 };
 use wry::{WebContext, WebViewBuilder};
 
-const APP_TITLE: &str = "音频格式转换器 v3.0";
+const APP_TITLE: &str = "音频格式转换器 v3.0.0";
 const WINDOW_WIDTH: u32 = 695;
 const WINDOW_HEIGHT: u32 = 820;
 
@@ -32,25 +32,18 @@ const BRIDGE_JS: &str = r#"(function () {
   var pending = {};
   var seq = 0;
   var outbox = [];
-  var retryTimer = null;
-  function ipcReady() {
-    return !!(window.ipc && window.ipc.postMessage);
-  }
-  function flushOutbox() {
-    if (!ipcReady()) return;
-    while (outbox.length) window.ipc.postMessage(outbox.shift());
-    if (retryTimer !== null) {
-      clearInterval(retryTimer);
-      retryTimer = null;
-    }
-  }
   function post(msg) {
-    if (ipcReady()) {
+    if (window.ipc && window.ipc.postMessage) {
       window.ipc.postMessage(msg);
-      return;
+    } else {
+      outbox.push(msg);
+      var retry = setInterval(function () {
+        if (window.ipc && window.ipc.postMessage) {
+          clearInterval(retry);
+          while (outbox.length) window.ipc.postMessage(outbox.shift());
+        }
+      }, 20);
     }
-    outbox.push(msg);
-    if (retryTimer === null) retryTimer = setInterval(flushOutbox, 20);
   }
   window.__resolveApi = function (id, ok, value) {
     var p = pending[id];
@@ -409,11 +402,21 @@ fn main() -> wry::Result<()> {
     let drop_state = Rc::clone(&state);
     let drop_proxy = proxy.clone();
 
-    let data_dir = webview_data_dir();
-    let _ = fs::create_dir_all(&data_dir);
-    let mut web_context = WebContext::new(Some(data_dir));
+    // WebView2 内核必须有一个可写目录，这里把它放到系统临时目录并开启 InPrivate，
+    // 每次启动先清理上次的残留。这样程序目录与 %APPDATA% 都不会再出现 WebView2 文件夹。
+    let web_data_dir = std::env::var_os("TEMP")
+        .or_else(|| std::env::var_os("TMP"))
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("AudioConverterWebView2");
+    if web_data_dir.exists() {
+        let _ = fs::remove_dir_all(&web_data_dir);
+    }
+    let _ = fs::create_dir_all(&web_data_dir);
+    let mut web_context = WebContext::new(Some(web_data_dir));
 
     let webview = WebViewBuilder::new_with_web_context(&mut web_context)
+        .with_incognito(true)
         .with_html(&assets::html())
         .with_initialization_script(BRIDGE_JS)
         .with_ipc_handler(move |request: wry::http::Request<String>| {
@@ -499,8 +502,6 @@ fn main() -> wry::Result<()> {
                     if let Some(worker) = s.worker.as_mut() {
                         worker.stop.store(true, std::sync::atomic::Ordering::SeqCst);
                         worker.pause.store(false, std::sync::atomic::Ordering::SeqCst);
-                        // 立即杀掉正在运行的 ffmpeg，避免进程退出后留下孤儿进程。
-                        worker.kill_process();
                     }
                 }
                 *control_flow = ControlFlow::Exit;

@@ -1,90 +1,238 @@
-# 音频格式转换器 v3.0 — Rust 重写版
+# 音频格式转换器
 
-把原来的 `音频格式转换器v3.0.py`（pywebview + FFmpeg 套壳）完整重写为 **纯 Rust 后端 + WebView2 前端**，界面资源（`web/` 下的 HTML/CSS/JS 与图片）原样复用，JS 调用的 `window.pywebview.api` 接口保持不变。
+一个功能强大、界面友好的音频格式转换工具，使用 **Rust** 重写，基于 WebView2（tao + wry）构建界面，使用 FFmpeg 引擎，支持多种音频和视频格式之间的高质量转换。
 
-## 架构对应关系
+## 功能特点
 
-| 原 Python 实现 | Rust 实现 |
-| --- | --- |
-| `webview.create_window` + `pywebview` | `tao`（窗口/事件循环）+ `wry`（WebView2） |
-| `js_api = AudioConverterApi` | `window.ipc.postMessage` → `dispatch()` → Promise resolve |
-| `window.evaluate_js("window.appEvent(...)")` | `EventLoopProxy<UserEvent::Eval>` → `WebView::evaluate_script` |
-| `threading.Thread` 转换线程 | `std::thread::spawn` 工作线程 + `AtomicBool` 停止/暂停 |
-| `ctypes` + `NtSuspendProcess` | 直接 `extern "system"` 调用 `ntdll.dll` |
-| `shutil.which` 查找 FFmpeg | 手写 PATH/目录扫描 |
-| `subprocess.PIPE` 解析 `time=` | 逐字节读取 stderr，正则提取进度 |
-| `%APPDATA%/AudioConverter/settings.json` | `serde` 读写同一路径，兼容原配置 |
+- 🎵 **多种格式支持**：支持几乎所有常见的音频和视频格式转换
+- 📊 **表格化文件管理**：清晰显示文件名、大小、格式和状态信息
+- 🚀 **批量转换**：支持一次性转换多个文件
+- 📁 **文件夹导入**：支持从文件夹批量导入文件
+- 🔄 **高质量转换**：使用 FFmpeg 引擎，确保转换质量和速度
+- 🎨 **现代化界面**：基于 WebView2 的 HTML/CSS/JS 界面，卡片式布局，操作简单直观
+- 📋 **实时进度**：显示转换进度和详细状态信息
+- ⚡ **高效转换**：转换在后台线程执行，界面保持流畅响应
+- 🎯 **窗口置顶**：支持将窗口置顶，方便操作
+- 📱 **高 DPI 支持**：优化了高分辨率屏幕显示效果
+- 📌 **固定窗口大小**：简洁的固定大小设计，避免误操作
+- 🦀 **Rust 单文件**：纯 Rust 后端 + WebView2 前端，界面与 Loader 全部内嵌，无外部依赖文件
+- 🔇 **无控制台窗口**：GUI 子系统，运行时不弹黑色命令行
 
-关键模块：
+## 支持的格式
 
-- `src/main.rs`：窗口、事件循环、JS 桥接、原生文件对话框、窗口置顶、退出确认
-- `src/model.rs`：文件列表、格式常量、配置持久化、文件大小格式化、路径去重
-- `src/engine.rs`：FFmpeg/FFprobe 查找、编码预设、探测时长、批量转换、暂停/停止/进度事件
-- `src/assets.rs`：把 web 资源编译进 exe 并生成自包含 HTML
-- `src/msvc_compat.rs`：GNU 静态链接 WebView2 Loader 所需的 MSVC CRT 符号兼容层
+### 音频格式
 
-## 功能
+- **输入/输出**：MP3, WAV, FLAC, AAC, OGG, WMA, M4A, AIFF, ALAC, APE, OPUS, WV, DSF, DFF
 
-- 批量添加文件 / 文件夹、拖拽添加（去重）
-- 输出格式：MP3 / WAV / FLAC / AAC / OGG / M4A / OPUS，参数与原版逐项一致
-- 真实进度（ffprobe 时长 + FFmpeg `time=` 解析）、逐文件状态、总进度
-- 暂停/继续（挂起 FFmpeg 进程）、停止、转换中锁定文件与设置修改
-- 完成后可选打开输出目录、窗口置顶、作者链接与打赏弹窗
-- 设置保存到 `%APPDATA%\AudioConverter\settings.json`
+### 视频格式
 
-## 构建
+- **输入**：MP4, MKV, AVI, MOV, WMV, FLV, WEBM, MPG, MPEG, TS, M2TS, 3GP, VOB, OGV
+- **输出**：转换为音频格式
 
-需要 Windows 10/11 x64、Rust（1.92+，因为 `wry 0.58`）、以及可用的 MSVC 或 MinGW 链接器。WebView2 运行时在 Win11 / 新版 Win10 已内置；旧系统需安装 Evergreen Runtime。
+### 输出格式
 
-```bash
-rustup toolchain install stable-x86_64-pc-windows-msvc   # 推荐，需 VS C++ Build Tools
-cd audio-converter-rs
-cargo build --release
-```
+- MP3, WAV, FLAC, AAC, OGG, M4A, OPUS（每种格式使用优化编码参数）
 
-若机器没有 MSVC 链接器，可用 MinGW-w64：
+## 安装说明
 
-```bash
-rustup toolchain install stable-x86_64-pc-windows-gnu
-rustup override set stable-x86_64-pc-windows-gnu
-# 把 mingw64/bin 加入 PATH（提供 gcc.exe / dlltool.exe / ar.exe）
-cargo build --release
-```
+### 系统要求
 
-产物：`target/release/audio-converter-rs.exe`
+- Windows 10/11（64 位）
+- FFmpeg（用于转换）
 
-### 图标
+### 安装步骤
 
-- `build.rs` 通过 `winresource` 把 `logo.ico` 嵌入 exe，资源管理器与任务栏显示程序图标
-- 窗口标题栏图标由 `web/assets/logo.png` 解码后设置（`tao::window::Icon`）
-- 注意：原项目的 `logo.ico` 实际是改了扩展名的 PNG，windres 无法识别；本项目中的 `logo.ico` 是由 `web/assets/logo.png` 转换出的真正多尺寸 ICO（256/128/64/48/32/16）
-- GNU 构建需要 `windres.exe` 在 PATH 中（MinGW-w64 自带）；MSVC 构建需要 `rc.exe`（Visual Studio C++ Build Tools 自带）
+1. **下载程序**
+   - 获取 `音频格式转换器.exe`，无需安装，直接使用
+2. **运行程序**
+   - 双击 `音频格式转换器.exe` 即可运行
+   - 首次运行可能需要一点时间初始化 WebView2
+   - 转换需要 FFmpeg：程序会依次查找 exe 所在目录、`ffmpeg` 子目录以及系统 PATH 中的 `ffmpeg.exe`
+3. **从源码构建（开发者）**
+   - 安装 Rust 工具链（1.92+）与链接器（MSVC 或 MinGW-w64）
+   - 在项目目录执行 `cargo build --release`
+   - 产物位于 `target/release/audio-converter-rs.exe`
+   - 详见「技术说明 → 从源码构建」
 
-## 单文件说明
+## 使用方法
 
-发布版只需要 **一个 exe**，不需要 `WebView2Loader.dll`，也不需要 `web/` 文件夹。启动时不会出现黑色控制台窗口（`src/main.rs` 的 `#![windows_subsystem = "windows"]` 让链接器使用 GUI 子系统，PE 头 `Subsystem = 2`）：
+### 1. 添加文件
 
-- `build.rs` 把 `WebView2LoaderStatic.lib` 伪装成 `libWebView2Loader.dll.a` 放到构建输出目录，链接器优先解析它，从而静态链接 WebView2 Loader
-- GNU 目标下静态库引用的 MSVC CRT 内部符号由 `src/msvc_compat.rs` 提供最小实现（栈保护 cookie、C++ 线程安全静态变量和 `nothrow new/delete`）
-- `src/assets.rs` 用 `include_str!` / `include_bytes!` 把 `index.html`、`app.js`、`style.css` 与三张图片编译进 exe；CSS/JS 内联、图片转 data URI，WebView 通过 `with_html()` 加载完整自包含页面
+- **添加单个或多个文件**：点击「添加文件」按钮，选择要转换的文件
+- **添加文件夹**：点击「添加文件夹」按钮，选择包含音视频文件的文件夹
+- **拖拽添加**：直接将文件或文件夹拖拽到程序窗口
 
-若静态链接在你的工具链上出问题，可在构建时设置 `NO_STATIC_WEBVIEW2=1` 回退到动态 DLL 模式，此时需把 `WebView2Loader.dll` 放在 exe 旁边。
+### 2. 选择输出格式
 
-## 运行与分发
+- 在「输出格式」下拉菜单中选择要转换的目标格式
+- 支持的输出格式包括：MP3, WAV, FLAC, AAC, OGG, M4A, OPUS
+- 每种格式都有优化的转换参数，确保高质量输出
 
-直接运行 `audio-converter-rs.exe` 即可。转换功能还需要 FFmpeg：把 `ffmpeg.exe`（推荐同时放 `ffprobe.exe` 以获得精确进度）放在 exe 同级目录、`ffmpeg/` 子目录，或加入系统 PATH。
+### 3. 设置输出目录
 
-```
-任意目录/
-└── audio-converter-rs.exe      # 单文件，界面已内嵌
-    ffmpeg.exe / ffprobe.exe    # 可选，也可在 PATH 中
-```
+- 默认输出目录为程序所在目录下的 `AudioOutput` 文件夹（首次转换时自动创建）
+- 点击「浏览」按钮可以自定义输出目录
+- 勾选「转换完成后打开输出文件夹」可以在转换完成后自动打开输出文件夹
 
-源码开发时仍保留原始 `web/` 目录，便于直接修改界面后重新 `include`。
+### 4. 开始转换
 
-## 与原版的差异
+- 点击「开始转换」按钮开始转换过程
+- 转换过程中可以查看实时进度和状态
+- 支持暂停/继续转换
+- 支持随时停止转换
 
-- 无 Python 运行时、无 pywebview 依赖；只依赖 WebView2（系统组件）
-- JS 层不改动，Rust 侧注入兼容垫片实现相同的 Promise API 与事件协议（含 `pywebviewready` 事件和 IPC 消息队列兜底）
-- FFmpeg 编码参数、进度算法、设置路径与原版保持逐项一致
-- 发布版为单文件 exe（约 3 MB），无需 PyInstaller 打包
+### 5. 管理文件
+
+- **移除所选**：选择要删除的文件，点击「移除所选」按钮
+- **清空所有**：点击「清空所有」按钮删除所有添加的文件
+
+## 界面说明
+
+### 主界面
+
+1. **标题区域**
+   - 显示程序名称 v3.0.0
+   - 包含作者信息和支持链接
+   - 支持作者按钮
+2. **文件列表区域**
+   - 表格化显示已添加的文件，包含文件名、大小、格式和状态
+   - 支持多选操作
+   - 拖拽提示区域
+3. **文件操作按钮**
+   - 添加文件：添加单个或多个文件
+   - 添加文件夹：添加文件夹中的所有音视频文件
+   - 移除所选：删除选中的文件
+   - 清空所有：删除所有已添加的文件
+4. **输出设置区域**
+   - 输出格式：选择转换后的目标格式
+   - 输出目录：设置转换后的文件保存位置
+   - 转换完成后打开输出目录：转换完成后自动打开输出文件夹
+5. **转换控制区域**
+   - 进度条：显示整体转换进度
+   - 进度文字：显示当前转换状态和信息
+   - 开始转换：开始转换过程
+   - 暂停/继续：暂停或继续转换
+   - 停止转换：停止当前转换
+6. **选项区域**
+   - 转换完成后打开输出文件夹：转换完成后自动打开输出文件夹
+   - 窗口置顶：将程序窗口置顶显示
+
+## 常见问题
+
+### 1. 转换失败怎么办？
+
+- 检查输入文件是否损坏
+- 确保输出目录有写入权限
+- 尝试重启程序
+- 检查是否有足够的磁盘空间
+
+### 2. 如何提高转换速度？
+
+- 关闭其他占用 CPU 资源的程序
+- 减少同时转换的文件数量
+
+### 3. 转换后的文件质量如何？
+
+- 程序使用 FFmpeg 引擎，转换质量取决于源文件和输出格式
+- 对于无损格式（如 FLAC），转换为其他无损格式时质量保持不变
+- 转换为有损格式时，使用了优化的参数，确保最佳质量和文件大小平衡
+
+### 4. 支持批量转换吗？
+
+- 是的，支持批量转换多个文件
+- 可以同时添加多个文件或整个文件夹
+- 支持拖拽添加多个文件
+
+### 5. 程序需要安装 FFmpeg 吗？
+
+- 需要可用的 FFmpeg
+- 程序会依次查找 exe 所在目录、`ffmpeg` 子目录以及系统 PATH 中的 `ffmpeg.exe`
+- 若未找到，请将 `ffmpeg.exe` 放到 exe 所在目录，或将其所在目录加入系统 PATH
+
+## 技术说明
+
+### 核心引擎
+
+- 使用 FFmpeg 作为转换引擎，确保转换质量和速度
+- 转换在后台线程执行，界面保持流畅响应
+- 自动查找 exe 目录、`ffmpeg` 子目录以及系统 PATH 中的 FFmpeg
+- 通过 ffprobe 获取时长，结合 FFmpeg `time=` 输出计算真实进度
+- 暂停时通过 `NtSuspendProcess` 挂起 FFmpeg 进程，恢复后继续
+
+### 架构
+
+### 开发环境
+
+- 开发语言：Rust 1.92+
+- 界面框架：tao + wry（WebView2 / Edge Chromium 内核）
+- 界面技术：HTML / CSS / JavaScript（编译期内嵌）
+- 转换引擎：FFmpeg
+- 发布形式：单文件 exe（约 3 MB）
+- 支持系统：Windows 10/11
+
+## 许可证
+
+- 本程序基于 MIT 许可证开源
+- FFmpeg 使用 LGPL 许可证
+
+## 更新日志
+
+### v3.0.0（2026-12-13）
+
+- 🖥️ **WebView2 界面重写**：使用 pywebview + HTML/CSS/JS 重绘全部界面，替换 PyQt5
+- 🎨 **全新视觉**：卡片式布局、状态标签、开关式选项、浮动提示
+- 📈 **真实进度**：优先通过 ffprobe 获取文件时长，进度条按实际转换进度推进
+- ⏸️ **暂停优化**：暂停时挂起 FFmpeg 进程，恢复后继续转换
+- 🔒 **转换保护**：转换过程中锁定文件增删及格式 / 目录修改，避免状态错乱
+- 💾 **配置保存**：输出目录与选项保存至 `%APPDATA%\AudioConverter\settings.json`
+
+### v2.2.0（2026-01-25）
+
+- 🎵 **音频质量优化**：所有格式参数调整为最高质量
+- 📁 **文件夹拖拽支持**：支持直接拖拽文件夹添加文件
+- 🗑️ **简化操作**：移除清空文件的二次确认对话框
+- 🔄 **状态重置**：转换完成后自动重置进度显示为"等待开始"
+- 🛠️ **MP3 转换修复**：修复 MP3 转换失败问题，优化比特率设置
+- 🎯 **AAC/M4A 优化**：改为 VBR 模式，提高音质/大小比
+- 🎼 **OPUS 优化**：移除固定比特率限制，使用最优 VBR 设置
+- 🔍 **错误信息增强**：添加完整的 FFmpeg 错误输出捕获
+
+### v2.1.0（2026-01-22）
+
+- 🎨 全新的 PyQt5 界面设计
+- 📊 表格化文件管理
+- 📱 高 DPI 支持
+- 🎯 窗口置顶功能
+- 🔄 暂停/继续转换功能
+- 📁 拖拽添加文件支持
+- 🔧 优化的 FFmpeg 查找机制
+- 🎨 现代化的颜色方案
+
+### v2.0.0（2026-01-21）
+
+- 📊 表格化文件管理界面
+- 🔄 优化了转换逻辑，提高了转换速度
+- 🛠️ 改进了错误处理机制
+- 🎨 美化了界面设计
+
+### v1.0.0
+
+- 🔊 初始版本
+- 🎵 基本的音频格式转换功能
+
+## 联系方式
+
+- 作者：凯拓
+- 邮箱：<rzktys@qq.com>
+- GitHub：<https://github.com/Kaituo1/AudioConverter>
+- Bilibili：<https://space.bilibili.com/209568678>
+
+## 致谢
+
+- 感谢 FFmpeg 团队提供的强大转换引擎
+- 感谢所有为项目做出贡献的开发者
+- 感谢 tao / wry 与 Microsoft WebView2 提供的桌面界面方案
+
+---
+
+**免责声明**：本程序仅供学习和个人使用，请勿用于商业用途。转换受版权保护的文件时，请确保您拥有相应的权利。
