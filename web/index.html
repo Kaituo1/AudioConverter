@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>音频格式转换器</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="app-header">
+      <div class="brand-icon" aria-hidden="true">
+        <img src="assets/logo.png" alt="音频格式转换器 Logo">
+      </div>
+      <div class="brand-text">
+        <h1>音频格式转换器<span class="ver">v3.0</span></h1>
+        <div class="meta">
+          <span>作者：凯拓</span>
+          <span class="dot">·</span>
+          <span>禁止商用</span>
+          <span class="dot">·</span>
+          <a href="#" id="githubLink">GitHub</a>
+          <span class="dot">·</span>
+          <a href="#" id="bilibiliLink">bilibili</a>
+          <span class="dot">·</span>
+          <a href="#" class="support" id="supportLink">支持作者</a>
+        </div>
+      </div>
+    </header>
+
+    <section class="card files-card">
+      <div class="card-head">
+        <h2>文件列表</h2>
+        <span class="count" id="fileCount">0 个文件</span>
+      </div>
+
+      <div class="table-wrap" id="tableWrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="col-check"><input type="checkbox" id="selectAll" title="全选"></th>
+              <th class="col-name">文件名</th>
+              <th class="col-size">大小</th>
+              <th class="col-ext">格式</th>
+              <th class="col-status">状态</th>
+            </tr>
+          </thead>
+          <tbody id="fileRows"></tbody>
+        </table>
+
+        <div class="empty-hint" id="emptyHint">
+          <div class="empty-icon">📁</div>
+          <div class="empty-title">拖拽文件或文件夹到此处</div>
+          <div class="empty-sub">支持常见音频与视频格式批量导入</div>
+        </div>
+      </div>
+
+      <div class="file-actions">
+        <button class="btn btn-primary" id="addFilesBtn">添加文件</button>
+        <button class="btn btn-secondary" id="addFolderBtn">添加文件夹</button>
+        <button class="btn btn-warning" id="removeBtn" disabled>移除所选</button>
+        <button class="btn btn-danger" id="clearBtn" disabled>清空所有</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>输出设置</h2>
+      </div>
+      <div class="form-row">
+        <label for="outputDir">输出目录</label>
+        <input type="text" id="outputDir" readonly>
+        <button class="btn btn-secondary btn-sm" id="browseBtn">浏览</button>
+      </div>
+      <div class="form-row">
+        <label for="formatSelect">输出格式</label>
+        <select id="formatSelect">
+          <option value="MP3">MP3</option>
+          <option value="WAV">WAV</option>
+          <option value="FLAC">FLAC</option>
+          <option value="AAC">AAC</option>
+          <option value="OGG">OGG</option>
+          <option value="M4A">M4A</option>
+          <option value="OPUS">OPUS</option>
+        </select>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>转换控制</h2>
+      </div>
+      <div class="progress-meta">
+        <span id="progressStatus">等待开始…</span>
+        <span id="progressPercent">0%</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <div class="control-actions">
+        <button class="btn btn-primary" id="startBtn">开始转换</button>
+        <button class="btn btn-warning" id="pauseBtn" disabled>暂停</button>
+        <button class="btn btn-danger" id="stopBtn" disabled>停止</button>
+      </div>
+    </section>
+
+    <section class="card options-card">
+      <label class="switch">
+        <input type="checkbox" id="openFolderCheck" checked>
+        <span class="switch-track"></span>
+        <span class="switch-text">完成后打开输出文件夹</span>
+      </label>
+      <label class="switch">
+        <input type="checkbox" id="onTopCheck">
+        <span class="switch-track"></span>
+        <span class="switch-text">窗口置顶</span>
+      </label>
+    </section>
+  </div>
+
+  <div class="modal-mask" id="supportModal">
+    <div class="modal">
+      <h3>支持作者，打赏一杯奶茶</h3>
+      <p class="modal-sub">感谢你的支持，这是我持续更新的动力</p>
+      <div class="qr-row">
+        <figure>
+          <figcaption class="alipay">支付宝</figcaption>
+          <img src="assets/支付宝.jpg" alt="支付宝收款码">
+        </figure>
+        <figure>
+          <figcaption class="wechat">微信</figcaption>
+          <img src="assets/微信.png" alt="微信收款码">
+        </figure>
+      </div>
+      <button class="btn btn-primary modal-close" id="closeSupportBtn">关闭</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
