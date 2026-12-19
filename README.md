@@ -48,11 +48,6 @@
    - 双击 `音频格式转换器.exe` 即可运行
    - 首次运行可能需要一点时间初始化 WebView2
    - 转换需要 FFmpeg：程序会依次查找 exe 所在目录、`ffmpeg` 子目录以及系统 PATH 中的 `ffmpeg.exe`
-3. **从源码构建（开发者）**
-   - 安装 Rust 工具链（1.92+）与链接器（MSVC 或 MinGW-w64）
-   - 在项目目录执行 `cargo build --release`
-   - 产物位于 `target/release/audio-converter-rs.exe`
-   - 详见「技术说明 → 从源码构建」
 
 ## 使用方法
 
@@ -158,17 +153,6 @@
 - 自动查找 exe 目录、`ffmpeg` 子目录以及系统 PATH 中的 FFmpeg
 - 通过 ffprobe 获取时长，结合 FFmpeg `time=` 输出计算真实进度
 - 暂停时通过 `NtSuspendProcess` 挂起 FFmpeg 进程，恢复后继续
-
-### 架构
-
-### 开发环境
-
-- 开发语言：Rust 1.92+
-- 界面框架：tao + wry（WebView2 / Edge Chromium 内核）
-- 界面技术：HTML / CSS / JavaScript（编译期内嵌）
-- 转换引擎：FFmpeg
-- 发布形式：单文件 exe（约 3 MB）
-- 支持系统：Windows 10/11
 
 ## 许可证
 
