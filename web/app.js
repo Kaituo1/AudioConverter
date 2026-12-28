@@ -279,7 +279,7 @@
   }
 
   async function startConversion() {
-    const result = await window.pywebview.api.start_conversion();
+    const result = await window.pywebview.api.start_conversion(els.formatSelect.value);
     if (!result || !result.ok) {
       toast((result && result.error) || '无法开始转换', 'error');
       return;

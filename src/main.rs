@@ -269,6 +269,7 @@ fn dispatch(state: &SharedState, proxy: &tao::event_loop::EventLoopProxy<UserEve
                 .first()
                 .and_then(|v| v.as_str())
                 .unwrap_or("MP3")
+                .trim()
                 .to_ascii_uppercase();
             let mut s = state.borrow_mut();
             if OUTPUT_FORMATS.iter().any(|f| f.to_ascii_uppercase() == requested) {
@@ -309,8 +310,22 @@ fn dispatch(state: &SharedState, proxy: &tao::event_loop::EventLoopProxy<UserEve
                     "error": "未找到 FFmpeg，请将 ffmpeg.exe 放在程序目录或加入系统 PATH"
                 });
             }
+            let current_format = state.borrow().output_format.clone();
+            let requested_format = args
+                .first()
+                .and_then(|v| v.as_str())
+                .unwrap_or(&current_format)
+                .trim()
+                .to_ascii_uppercase();
+            if !OUTPUT_FORMATS
+                .iter()
+                .any(|f| f.to_ascii_uppercase() == requested_format)
+            {
+                return json!({ "ok": false, "error": "不支持的输出格式" });
+            }
             let (output_dir, format) = {
-                let s = state.borrow();
+                let mut s = state.borrow_mut();
+                s.output_format = requested_format;
                 (s.output_dir.clone(), s.output_format.clone())
             };
             if let Err(e) = fs::create_dir_all(&output_dir) {
